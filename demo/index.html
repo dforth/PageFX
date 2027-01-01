@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PageFX harness — a stand-in for any site</title>
+<script>
+// External config, set before the script tag. This is how a site opts in.
+// Demo: today's date fires snow (rate limited by the repeat window), and
+// the s/f/c keys fire effects. Real sites configure whatever dates and keys
+// they want.
+(function () {
+	var d = new Date();
+	var md = ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+	window.PageFXConfig = {
+		dates: [{ monthDay: md, effect: 'snow' }],
+		keys: [
+			{ key: 's', effect: 'snow' },
+			{ key: 'f', effect: 'fireworks' },
+			{ key: 'c', effect: 'confetti' }
+		]
+	};
+}());
+</script>
+<script src="../PageFX.js"></script>
+<style>
+	body {
+		font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+		margin: 0;
+		background: #f6f4f0;
+		color: #2b2b2b;
+		line-height: 1.5;
+	}
+	#banner {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		z-index: 2147483646; /* one below PageFX's canvas: effects must cover this */
+		background: #222;
+		color: #ffd166;
+		text-align: center;
+		padding: 6px 12px;
+		font-size: 13px;
+	}
+	main {
+		max-width: 720px;
+		margin: 0 auto;
+		padding: 64px 20px 80px;
+	}
+	h1 { font-size: 26px; margin: 0 0 8px; }
+	h2 { font-size: 17px; margin: 32px 0 8px; }
+	p.note { color: #6b6b6b; font-size: 14px; }
+	.row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+	button {
+		font: inherit;
+		padding: 8px 14px;
+		border: 1px solid #b9b4aa;
+		border-radius: 6px;
+		background: #fff;
+		cursor: pointer;
+	}
+	button:hover { background: #efece6; }
+	input, textarea {
+		font: inherit;
+		padding: 6px 8px;
+		border: 1px solid #b9b4aa;
+		border-radius: 6px;
+		width: 100%;
+		max-width: 360px;
+		box-sizing: border-box;
+	}
+	[contenteditable] {
+		border: 1px dashed #b9b4aa;
+		border-radius: 6px;
+		padding: 6px 8px;
+		max-width: 360px;
+	}
+	#status {
+		background: #fff;
+		border: 1px solid #ddd8cf;
+		border-radius: 6px;
+		padding: 10px 12px;
+		font-family: ui-monospace, Menlo, monospace;
+		font-size: 12.5px;
+		max-height: 220px;
+		overflow-y: auto;
+		white-space: pre-wrap;
+	}
+	a { color: #118ab2; }
+</style>
+</head>
+<body>
+<div id="banner">Site banner, z-index 2147483646. An active effect must draw over this.</div>
+<main>
+	<h1>Fake site for PageFX</h1>
+	<p class="note">
+		This page stands in for any site you control. PageFX is included once
+		above; everything below is ordinary page code calling the public API.
+	</p>
+
+	<h2>Date trigger (demo)</h2>
+	<p class="note">
+		Config maps today's date to snow. First load today: snow falls (about
+		20 seconds). Reloading inside the repeat window: quiet. Any page view
+		once the window has passed — same tab or a fresh one — fires it again.
+		"Clear date memory" resets both stores.
+	</p>
+
+	<h2>Buttons (programmatic triggers)</h2>
+	<div class="row">
+		<button id="btn-snow">Snow</button>
+		<button id="btn-fireworks">Fireworks</button>
+		<button id="btn-confetti">Confetti</button>
+		<button id="btn-hearts">Hearts</button>
+		<button id="btn-halloween">Halloween</button>
+		<button id="btn-rain">Rain</button>
+		<button id="btn-storm">Storm</button>
+		<button id="btn-all">All three</button>
+		<button id="btn-stop">Stop</button>
+		<button id="btn-clear">Clear date memory</button>
+	</div>
+	<p class="note">
+		Keys work too: press s, f, or c anywhere outside a text field. Buttons
+		stay clickable while an effect runs (the canvas is pointer-events:
+		none), so clicking Snow then Confetti mid-fall stacks them.
+	</p>
+
+	<h2>Fireworks options</h2>
+	<p class="note">
+		Shells: chrysanthemum, peony, willow, ring, crackle, palm. Palettes:
+		mixed (default), classic, patriot. Wind accepts -1 to 1; a gentle
+		wander is applied on top. Finale ramps the last stretch of a show.
+	</p>
+	<div class="row">
+		<button id="btn-finale">Finale show</button>
+		<button id="btn-patriot">Patriot palette</button>
+		<button id="btn-classic">Classic golds</button>
+		<button id="btn-wind">Strong wind</button>
+	</div>
+	<div class="row" id="shell-row"></div>
+
+	<h2>Typing must never trigger effects</h2>
+	<p class="note">Type s, f, or c in these fields. Nothing should fire.</p>
+	<p><input type="text" name="demo-text" placeholder="text input" aria-label="text input"></p>
+	<p><textarea name="demo-textarea" rows="2" placeholder="textarea" aria-label="textarea"></textarea></p>
+	<p><div contenteditable="true" aria-label="contenteditable">editable div — type here</div></p>
+
+	<h2>Status log</h2>
+	<div id="status"></div>
+
+	<h2>Links stay live</h2>
+	<p><a href="#status">A link that must remain clickable during effects.</a></p>
+</main>
+<script>
+// Ordinary page code, unrelated to PageFX's internals, wiring the API.
+(function () {
+	var statusEl = document.getElementById('status');
+
+	function log(message) {
+		var line = new Date().toLocaleTimeString() + '  ' + message;
+		statusEl.textContent = line + '\n' + statusEl.textContent;
+	}
+
+	function report(name, promise) {
+		log(name + ' started');
+		return promise.then(function () {
+			log(name + ' resolved; canvas removed, page is normal');
+		});
+	}
+
+	log('PageFX v' + (window.PageFX && PageFX.version) + ' loaded');
+
+	document.getElementById('btn-snow').addEventListener('click', function () {
+		report('snow', PageFX.snow());
+	});
+	document.getElementById('btn-fireworks').addEventListener('click', function () {
+		report('fireworks', PageFX.fireworks({ duration: 12 }));
+	});
+	document.getElementById('btn-finale').addEventListener('click', function () {
+		report('fireworks (finale)', PageFX.fireworks({ duration: 14, finale: true }));
+	});
+	document.getElementById('btn-patriot').addEventListener('click', function () {
+		report('fireworks (patriot)', PageFX.fireworks({ palette: 'patriot', duration: 10 }));
+	});
+	document.getElementById('btn-classic').addEventListener('click', function () {
+		report('fireworks (classic)', PageFX.fireworks({ palette: 'classic', duration: 10 }));
+	});
+	document.getElementById('btn-wind').addEventListener('click', function () {
+		report('fireworks (wind)', PageFX.fireworks({ wind: 1, duration: 10 }));
+	});
+	['chrysanthemum', 'peony', 'willow', 'ring', 'crackle', 'palm'].forEach(function (shell) {
+		var btn = document.createElement('button');
+		btn.textContent = shell;
+		btn.addEventListener('click', function () {
+			report('fireworks (' + shell + ')', PageFX.fireworks({ shells: [shell], duration: 10 }));
+		});
+		document.getElementById('shell-row').appendChild(btn);
+	});
+	document.getElementById('btn-confetti').addEventListener('click', function () {
+		report('confetti', PageFX.confetti());
+	});
+	document.getElementById('btn-hearts').addEventListener('click', function () {
+		report('hearts', PageFX.hearts());
+	});
+	document.getElementById('btn-halloween').addEventListener('click', function () {
+		report('halloween', PageFX.halloween({ duration: 30 }));
+	});
+	document.getElementById('btn-rain').addEventListener('click', function () {
+		report('rain', PageFX.rain());
+	});
+	document.getElementById('btn-storm').addEventListener('click', function () {
+		report('storm', PageFX.storm());
+	});
+	document.getElementById('btn-all').addEventListener('click', function () {
+		log('all three started');
+		Promise.all([PageFX.snow(), PageFX.fireworks(), PageFX.confetti()]).then(function () {
+			log('all three resolved');
+		});
+	});
+	document.getElementById('btn-stop').addEventListener('click', function () {
+		PageFX.stop();
+		log('stop() called');
+	});
+	document.getElementById('btn-clear').addEventListener('click', function () {
+		var cleared = 0;
+		try {
+			var doomed = [];
+			for (var i = 0; i < localStorage.length; i++) {
+				var key = localStorage.key(i);
+				if (key.indexOf('pagefx.') === 0) {
+					doomed.push(key);
+				}
+			}
+			doomed.forEach(function (key) {
+				localStorage.removeItem(key);
+			});
+			cleared += doomed.length;
+		} catch (e) {
+			/* storage blocked; nothing to clear */
+		}
+		try {
+			var sessionDoomed = [];
+			for (var j = 0; j < sessionStorage.length; j++) {
+				var sessionKey = sessionStorage.key(j);
+				if (sessionKey.indexOf('pagefx.') === 0) {
+					sessionDoomed.push(sessionKey);
+				}
+			}
+			sessionDoomed.forEach(function (key) {
+				sessionStorage.removeItem(key);
+			});
+			cleared += sessionDoomed.length;
+		} catch (e) {
+			/* storage blocked; nothing to clear */
+		}
+		log('cleared ' + cleared + ' date-memory keys');
+	});
+}());
+</script>
+</body>
+</html>
