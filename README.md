@@ -155,3 +155,11 @@ MIT. See [LICENSE](LICENSE).
 
 PageFX was built for Codehappy (codehappy.com), where the effects run on
 every page. This repo is its canonical home.
+
+## AI assistance
+
+PageFX was built with AI assistance. The code was written by AI coding
+agents (Qwen4-35B-A3B-oQ6e-mtp running locally via oMLX, driven in the pi
+agent harness) from Don Forth's specifications. Don directs the work,
+reviews the output, and is responsible for what ships here. The MIT license
+applies as usual.
