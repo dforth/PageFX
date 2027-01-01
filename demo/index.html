@@ -116,7 +116,7 @@
 		<button id="btn-halloween">Halloween</button>
 		<button id="btn-rain">Rain</button>
 		<button id="btn-storm">Storm</button>
-		<button id="btn-all">All three</button>
+		<button id="btn-all">All effects</button>
 		<button id="btn-stop">Stop</button>
 		<button id="btn-clear">Clear date memory</button>
 	</div>
@@ -213,9 +213,17 @@
 		report('storm', PageFX.storm());
 	});
 	document.getElementById('btn-all').addEventListener('click', function () {
-		log('all three started');
-		Promise.all([PageFX.snow(), PageFX.fireworks(), PageFX.confetti()]).then(function () {
-			log('all three resolved');
+		log('all effects started');
+		Promise.all([
+			PageFX.snow(),
+			PageFX.fireworks(),
+			PageFX.confetti(),
+			PageFX.hearts(),
+			PageFX.halloween(),
+			PageFX.rain(),
+			PageFX.storm()
+		]).then(function () {
+			log('all effects resolved');
 		});
 	});
 	document.getElementById('btn-stop').addEventListener('click', function () {
